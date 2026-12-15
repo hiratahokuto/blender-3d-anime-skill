@@ -1,0 +1,19 @@
+{
+  "name": "3d-anime",
+  "version": "1.0.0",
+  "description": "Blender headless Python + matplotlib 2D compositing pipeline for scientific, optical, and engineering 3D animations (previz-to-Cycles production workflow, 16 optical parts, STEP CAD importer, auto QA).",
+  "author": {
+    "name": "Hokuto Hirata"
+  },
+  "license": "MIT",
+  "keywords": [
+    "blender",
+    "3d-animation",
+    "optics",
+    "physics",
+    "scientific-visualization",
+    "cad",
+    "cycles",
+    "eevee"
+  ]
+}

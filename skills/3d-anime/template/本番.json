@@ -1,0 +1,15 @@
+{
+  "title": "Demo_Optics",
+  "script": "demo_optics.py",
+  "work": "/tmp/demo_optics",
+  "cache": "cache_prod",
+  "before": [],
+  "shots": [
+    {"name": "main", "frames": [0, 48], "args": [], "check_bg": "white"}
+  ],
+  "compose": [
+    {"cmd": ["{py}", "compose.py", "{shot:main}", "{out}"], "out": "comp_main", "glob": "c_*.png"}
+  ],
+  "hold_end": 12,
+  "soften": []
+}
