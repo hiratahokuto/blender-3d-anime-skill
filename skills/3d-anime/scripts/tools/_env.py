@@ -1,5 +1,15 @@
 """OS（macOS / Windows / Linux）をまたいで Blender・Python・ffmpeg・フォント・一時フォルダを解決する共通ヘルパー。"""
-import os, sys, glob, shutil, tempfile
+import os, sys, glob, json, shutil, tempfile
+
+
+def _setup(key):
+    """setup/setup.sh・setup.ps1 が書いた ~/.3d-anime/env.json の場所（無ければ None）。"""
+    try:
+        with open(os.path.join(os.path.expanduser('~'), '.3d-anime', 'env.json'), encoding='utf-8-sig') as f:
+            p = json.load(f).get(key)
+        return p if p and os.path.exists(p) else None
+    except (OSError, ValueError):
+        return None
 
 
 def find_python():
@@ -15,7 +25,7 @@ def find_blender():
     env_bl = os.environ.get('BLENDER')
     if env_bl and (os.path.exists(env_bl) or shutil.which(env_bl)):
         return env_bl
-    w = shutil.which('blender')
+    w = shutil.which('blender') or _setup('blender')
     if w:
         return w
     cands = [
@@ -34,7 +44,7 @@ def find_blender():
 
 def find_ffmpeg(name='ffmpeg'):
     """ffmpeg / ffprobe を PATH および一般的な導入先（Homebrew / winget 等）から探す。"""
-    w = shutil.which(name)
+    w = shutil.which(name) or _setup(name)
     if w:
         return w
     for d in ('/opt/homebrew/bin', '/usr/local/bin'):
@@ -69,18 +79,29 @@ def temp_path(*parts):
     return os.path.join(tempfile.gettempdir(), *parts)
 
 
-def find_jp_font():
-    """日本語ゴシック太字フォントを macOS / Windows / Linux から探す（無ければ None）。"""
+def find_meiryo():
+    """メイリオの太字（標準の文字）を、この PC の中から探す。Microsoft のフォントなので同梱・ダウンロードはしない。
+    Windows は標準のフォント、Mac は Word・PowerPoint・Excel の中にある物をその場で使う。無ければ None。"""
     cands = [
-        os.environ.get('ANIME_FONT', ''),
         os.path.expanduser('~/Library/Fonts/meiryob.ttc'),
         '/Library/Fonts/meiryob.ttc',
-        r'C:\Windows\Fonts\meiryob.ttc',
+        *[f'/Applications/Microsoft {a}.app/Contents/Resources/DFonts/meiryob.ttc' for a in ('PowerPoint', 'Word', 'Excel', 'Outlook', 'OneNote')],
+        os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts', 'meiryob.ttc'),
+        os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'Windows', 'Fonts', 'meiryob.ttc'),
+    ]
+    return next((f for f in cands if os.path.exists(f)), None)
+
+
+def find_jp_font():
+    """図・テロップの標準の文字: メイリオの太字。無い PC では、近い日本語ゴシックの太字（どれも無ければ None）。"""
+    cands = [
+        os.environ.get('ANIME_FONT', ''),
+        find_meiryo(),
         r'C:\Windows\Fonts\YuGothB.ttc',
-        r'C:\Windows\Fonts\msgothic.ttc',
         '/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc',
         '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
         '/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc',
+        r'C:\Windows\Fonts\msgothic.ttc',
     ]
     return next((f for f in cands if f and os.path.exists(f)), None)
 

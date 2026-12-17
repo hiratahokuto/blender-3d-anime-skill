@@ -22,13 +22,12 @@ def _pick_font(cands):
     return next((f for f in cands if f and _os.path.exists(f)), None)
 
 
+import sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'tools'))
+from _env import find_jp_font as _find_jp_font              # 標準の文字 = メイリオの太字（探し方は tools/_env.py の 1 か所だけ）
+
 MEIRYO_B = _pick_font([
-    _os.environ.get('ANIME_FONT', ''),
-    _os.path.expanduser('~/Library/Fonts/meiryob.ttc'),
-    '/Library/Fonts/meiryob.ttc',
-    r'C:\Windows\Fonts\meiryob.ttc',
-    r'C:\Windows\Fonts\YuGothB.ttc',
-    '/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc',
+    _find_jp_font() or '',
     '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
     r'C:\Windows\Fonts\arialbd.ttf',
     '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',

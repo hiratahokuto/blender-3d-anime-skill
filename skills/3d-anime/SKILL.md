@@ -15,8 +15,10 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 
 同梱アセット・ツールの場所（この `SKILL.md` からの相対パス）:
 - 汎用光学素子・材質・カメラ標準設定: [`scripts/bl_common.py`](scripts/bl_common.py)（全 16 種の見た目一覧は [`assets/parts_catalog.png`](assets/parts_catalog.png)）
+- **3D 部品の棚（実物の装置・マウント・測定器）**: [`scripts/parts.py`](scripts/parts.py)。部品は `~/.3d-anime/parts/` にあり、`python scripts/parts.py list` で一覧が出る。**装置を作り始める前に必ず一覧を見て、あればそれを使う**（作品のスクリプトで `import parts as P; P.place('power_meter', loc=(0, 0, 0))`）。足し方は [`references/modeling.md`](references/modeling.md) の 5
 - 撮影・検品・CAD 変換・書き出しツール群（11 本）: [`scripts/tools/`](scripts/tools/)
 - すぐ動かせる最小作品の雛形: [`template/`](template/)
+- Python・Blender・ffmpeg の場所: `~/.3d-anime/env.json`（`setup/` のインストーラーで入れたとき）。あれば、道具の実行にはその `python` を使う（numpy・pillow・matplotlib・scipy・cascadio 入り）。無ければ PC の Python を使う
 
 ## 一番大事な決まり（鉄則）
 1. **本番（Cycles、1920×1080）は、ユーザーのはっきりした go（「本番行って」「本番撮って」など）のあとに初めて撮る。** 「確かめてから本番」「良ければ本番」は go ではない。エージェントの独断で Cycles 本番を開始しない。
@@ -24,7 +26,8 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 3. **物理・シミュレーションとの一致**: 物理現象やスキャン測定を描くときは、目分量で動かさず物理モデルを計算して `.npz` に **ベイク**（事前計算保存）し、3D（Blender）と 2D グラフ（matplotlib）が**同じ数値データ**を読むようにする。元のシミュレーションコードがある場合は `importlib` 等で直接読み込み、数式の二重管理を避ける。
 4. **実物装置は「メーカー 3D CAD ＋ ロケハン写真」で組む**: 品番が分かる市販装置は一から想像で組まず、まずメーカー公式の 3D 図面（STEP）を探して [`scripts/tools/step_to_glb.py`](scripts/tools/step_to_glb.py) で `.glb` に変換し、実物の写真・動画に合わせて色・材質・液晶画面・実際の組み方を上乗せする（詳細は [`references/modeling.md`](references/modeling.md)）。
 5. **自分の目で自動検品してから渡す**: ユーザーに見せる前に必ず [`check_frames.py`](scripts/tools/check_frames.py)（黒抜け・欠番・ちらつき検査）と [`check_motion.py`](scripts/tools/check_motion.py)（コマ間の跳び・枠の逆行検査）を回し、出力された一覧画像をエージェント自身が読んで弱い箇所を先に報告する。
-6. 見せ方に迷う小さな箇所は、全体を描き直さず該当ショットだけ **別テイク**（2〜3 案）を出して選んでもらう。
+6. **文字は全部メイリオの太字（日本語・英語・数字とも）**: グラフは `scripts/tools/plot_style.py` の `apply()`、テロップは `_env.find_jp_font()`、3D の中は `bl_common.MEIRYO_B` を使う（詳細は [`references/direction.md`](references/direction.md)）。
+7. 見せ方に迷う小さな箇所は、全体を描き直さず該当ショットだけ **別テイク**（2〜3 案）を出して選んでもらう。
 
 ## パイプライン（アニメーションスタジオの 4 部門フロー）
 

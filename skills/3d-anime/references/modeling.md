@@ -38,3 +38,14 @@ Blender 標準では STEP を直接読めないため、`pip install cascadio` �
 2. **前面パネル・液晶画面・銘板の再現**: CAD に省略されているボタン・目盛り・リアルタイムに数値が動く液晶画面（連番 PNG テクスチャ）を、表面から 0.5 mm 浮かせて貼る（Z-fighting 防止）。
 3. **可動パーツの分離**: ステージのキャリッジや調整ネジなど動かす部位は、バウンディングボックス座標と材質番号でメッシュを分離して個別オブジェクト化する。
 4. **実際の組み方への補正**: L 字ブラケットの向きや取り外して使っている保護筒など、実験室の実物写真と並べて比較し、違いを表にして確認してからアニメ本編に進む。
+
+## 5. 部品の棚に足す・人に渡す（`parts.py`）
+
+新しく作った部品は、次の人が使えるように棚へ足す。ユーザーに「部品に足して」「人に渡せる形にして」と言われたときも同じ。
+
+1. **足す**: `python <skill>/scripts/parts.py add <図面.step | 形.glb | 部品だけの.blend> --name "Rotation mount" --ja 回転マウント --model "Thorlabs RSP1/M" --category "Mounts and posts" --by <作った人>`
+   - 分類は `Optics`・`Crystals and fiber`・`Mounts and posts`・`Instruments`・`Others`。色や画面を仕上げた物は `.blend` で保存してから足す（STEP・glb は図面の色のまま入る）。
+2. **確かめる**: 出てきた `thumb.png` を自分で開き、大きさ（mm）がメーカーの寸法と合うか、上下の向きが正しいかを見る。寝ていたら `--rx 0` などで足し直す。
+3. **渡す**: `python <skill>/scripts/parts.py pack <id> <出力フォルダ>` で `<id>.part.zip` ができる。研究室の共有フォルダ（SharePoint の「みんなの部品」）へ置くのはユーザーに頼む。
+4. **もらう**: `python <skill>/scripts/parts.py install <〇〇.part.zip>`。受け取るのは、知っている人が作った物だけにする。
+- メーカーの図面から作った部品は、研究室の外（GitHub など）に置かない。

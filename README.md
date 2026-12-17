@@ -23,7 +23,12 @@ curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill
 irm https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/install.ps1 | iex
 ```
 
-### 方法 C：Claude Code の公式プラグインとして入れる（チャット欄で 2 行）
+### 方法 C：Blender・Python・FFmpeg もまとめて入れる（Mac）
+```bash
+curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/setup/setup.sh | bash
+```
+
+### 方法 D：Claude Code の公式プラグインとして入れる（チャット欄で 2 行）
 ```text
 /plugin marketplace add hiratahokuto/blender-3d-anime-skill
 /plugin install 3d-anime@blender-3d-anime-skill
@@ -41,6 +46,7 @@ irm https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/i
    - レンズ、丸鏡、D 型ミラー、金凹面鏡、中空コーナーキューブ、SPAD 検出器、タイムコントローラー、温調器、ファイバー PBS、FC コリメーター、FC アダプター、光ファイバー、25 mm ピッチ M6 光学定盤、光路・短パルス・光子波束・量子もつれリンク（一覧: `skills/3d-anime/assets/parts_catalog.png`）。
 3. **メーカー公式 3D CAD（STEP）変換 ＋ ロケハン上乗せワークフロー（`step_to_glb.py`）**
    - Thorlabs・Newport・OptoSigma 等の製品ページから落とした STEP 図面を数秒で色・階層付き `.glb` に変換し、実験室の写真に合わせて材質・液晶画面・実際の組み方を仕上げる手順。
+   - 作った部品は「部品の棚」（`scripts/parts.py`）に足して使い回し、1 ファイル（`.part.zip`）で人に渡せます。メーカーの図面から作った部品は、権利のためこのリポジトリには入れていません。
 4. **自動検品・ポストプロダクション・納品ツール群（`scripts/tools/` 全 11 本）**
    - `check_frames.py`（Cycles の材質黒抜け・欠番・Z-fighting ちらつき自動検知）
    - `check_motion.py` & `soften.py`（コマ間の跳び検知＆動体にゴーストを出さない部分クロスフェード）
@@ -50,11 +56,12 @@ irm https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/i
 
 ---
 
-## 事前に PC に入れておく無料ソフト（3 つだけ）
+## 事前に PC に入れておく物
 
 1. **Blender 5.x**（[公式サイト](https://www.blender.org/download/) または `brew install --cask blender` / `winget install BlenderFoundation.Blender`）
 2. **ffmpeg**（`brew install ffmpeg` / `winget install Gyan.FFmpeg`）
-3. **Python 3.10+** と基本パッケージ：
+3. 図と字幕の標準の文字は**メイリオの太字**です。Microsoft のフォントなので同梱していません。Windows の標準フォント、または Mac の Word・PowerPoint の中にある物を自動で使います（無ければヒラギノなどの太字）。
+4. **Python 3.10+** と基本パッケージ：
    ```bash
    pip install numpy pillow matplotlib cascadio
    ```
