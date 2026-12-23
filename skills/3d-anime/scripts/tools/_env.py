@@ -54,6 +54,22 @@ def find_ffmpeg(name='ffmpeg'):
     return name
 
 
+def find_tectonic():
+    """数式を組む tectonic を、環境変数 TECTONIC → PATH → Setup の入れた ~/.3d-anime/bin → Homebrew から探す。"""
+    env_t = os.environ.get('TECTONIC')
+    if env_t and (os.path.exists(env_t) or shutil.which(env_t)):
+        return env_t
+    w = shutil.which('tectonic') or _setup('tectonic')
+    if w:
+        return w
+    exe = 'tectonic.exe' if os.name == 'nt' else 'tectonic'
+    for d in (os.path.join(os.path.expanduser('~'), '.3d-anime', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'):
+        p = os.path.join(d, exe)
+        if os.path.exists(p):
+            return p
+    return 'tectonic'
+
+
 def nice_prefix():
     """macOS / Linux で nice が使えるときだけ nice -n 10 を付ける（Windows では空リスト）。"""
     w = shutil.which('nice')

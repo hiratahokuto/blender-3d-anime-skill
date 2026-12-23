@@ -3,13 +3,14 @@
 # 入っている物は飛ばし、無い物だけ入れる。管理者のパスワードは要らない。もう一度流しても壊れない。
 #   curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/setup/setup.sh | bash
 # 研究室の配布キットでは Mac 用キットの Setup.command がこれを呼び、3D 部品も一緒に入れる
-# 入れる物: Blender（公式サイト、チェックサムで確認）・uv・Python・FFmpeg・Python の部品・3d-anime スキル
+# 入れる物: Blender（公式サイト、チェックサムで確認）・uv・Python・FFmpeg・tectonic（数式）・Python の部品・3d-anime スキル
 # 置き場所: ~/.3d-anime（Blender だけ アプリケーション フォルダ）。消すときは ~/.3d-anime と ~/.claude/skills/3d-anime を消す
 set -uo pipefail
 main() {
 REPO="${ANIME_SKILL_REPO:-hiratahokuto/blender-3d-anime-skill}"; BRANCH="${ANIME_SKILL_BRANCH:-main}"
 BL_SERIES=5.3; BL_VER=5.3.1                      # 動作を確かめた Blender
-ROOT="$HOME/.3d-anime"; LOG="$ROOT/setup.log"; N=8
+ROOT="$HOME/.3d-anime"; LOG="$ROOT/setup.log"; N=9
+TT_VER=0.17.0                                     # 動作を確かめた tectonic（数式を組む LaTeX）
 KIT="${ANIME_KIT:-}"                              # 研究室の配布キットから動かしたときの、キットの場所（スキルと 3D 部品が入っている）
 [ -n "$KIT" ] && [ -z "${ANIME_SKILL_SRC:-}" ] && ANIME_SKILL_SRC="$KIT/skills/3d-anime"
 mkdir -p "$ROOT/bin"; : > "$LOG"
@@ -71,8 +72,8 @@ if [ -x "$PY" ] && "$PY" -c '' 2>/dev/null; then ok "入っています（$("$PY
 else "$UV" venv --python 3.13 "$ROOT/venv" >>"$LOG" 2>&1 || die "Python を入れられませんでした"; ok "入れました（$("$PY" -V 2>&1)）"; fi
 
 step 3 "Python の部品（計算・図・画像）"
-"$UV" pip install --python "$PY" numpy pillow matplotlib scipy >>"$LOG" 2>&1 || die "Python の部品を入れられませんでした"
-ok "numpy・pillow・matplotlib・scipy"
+"$UV" pip install --python "$PY" numpy pillow matplotlib scipy pymupdf >>"$LOG" 2>&1 || die "Python の部品を入れられませんでした"
+ok "numpy・pillow・matplotlib・scipy・pymupdf"
 if "$UV" pip install --python "$PY" cascadio >>"$LOG" 2>&1; then ok "cascadio（メーカーの 3D 図面を読む）"
 else say "   ! cascadio はこの PC では入りませんでした（メーカーの 3D 図面を使わなければ要りません）"; fi
 
@@ -88,7 +89,26 @@ else
   "$FF" -version >>"$LOG" 2>&1 || die "FFmpeg が動きませんでした"; ok "入れました"
 fi
 
-step 5 "3D アニメのノウハウ（AI エージェント用のスキル）"
+step 5 "tectonic（動画に貼る数式を LaTeX で組む）"
+TT="$(command -v tectonic 2>/dev/null || true)"; [ -x "$ROOT/bin/tectonic" ] && TT="$ROOT/bin/tectonic"
+[ -n "${ANIME_TEST_FORCE:-}" ] && TT=""
+if [ -n "$TT" ]; then ok "入っています（$("$TT" --version 2>>"$LOG" | head -1)）"
+else
+  if [ "$OS" = Darwin ]; then F="tectonic-$TT_VER-aarch64-apple-darwin.tar.gz"; WANT=a3f1cac7c5678f01661a92212f58480ae3b0634115d880dbc59e2953ded45667
+  else F="tectonic-$TT_VER-x86_64-unknown-linux-musl.tar.gz"; WANT=8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7; fi
+  curl -fL --retry 3 -s -o "$TMP/$F" "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40$TT_VER/$F" || die "tectonic を取ってこられませんでした（ネットの接続を確かめてください）"
+  if command -v shasum >/dev/null; then GOT="$(shasum -a 256 "$TMP/$F" | awk '{print $1}')"; else GOT="$(sha256sum "$TMP/$F" | awk '{print $1}')"; fi
+  [ "$WANT" = "$GOT" ] || die "tectonic のファイルが壊れています。もう一度実行してください"
+  tar -xzf "$TMP/$F" -C "$ROOT/bin" tectonic >>"$LOG" 2>&1 || die "tectonic を開けませんでした"
+  chmod +x "$ROOT/bin/tectonic"; xattr -d com.apple.quarantine "$ROOT/bin/tectonic" 2>/dev/null; TT="$ROOT/bin/tectonic"
+  ok "入れました（$TT_VER）"
+fi
+say "   TeX の部品を用意しています（初回だけ 1 分ほど）"
+mkdir -p "$TMP/tt"; printf '%s\n' '\documentclass{standalone}\usepackage{amsmath,amssymb,bm,xcolor}' '\begin{document}$\displaystyle \sum_k c_k|k\rangle$\end{document}' > "$TMP/tt/eq.tex"
+( cd "$TMP/tt" && "$TT" --chatter minimal eq.tex ) >>"$LOG" 2>&1 && [ -f "$TMP/tt/eq.pdf" ] || die "tectonic で数式を組めませんでした（ネットの接続を確かめてください）"
+ok "数式を組めました"
+
+step 6 "3D アニメのノウハウ（AI エージェント用のスキル）"
 if [ -n "${ANIME_SKILL_SRC:-}" ]; then SRC="$ANIME_SKILL_SRC"
 else
   curl -fsSL --retry 3 "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" | tar -xz -C "$TMP" || die "スキルを取ってこられませんでした"
@@ -102,12 +122,12 @@ put() {                                          # 前の物は消さずに ~/.3
 }
 put "$HOME/.claude/skills/3d-anime" claude "Claude Code 用"
 [ -d "$HOME/.gemini" ] && put "$HOME/.gemini/config/skills/3d-anime" gemini "Antigravity 用"
-"$PY" - "$ROOT/env.json" "$BL" "$PY" "$FF" "$FP" <<'PYEOF' || die "設定を書けませんでした"
+"$PY" - "$ROOT/env.json" "$BL" "$PY" "$FF" "$FP" "$TT" <<'PYEOF' || die "設定を書けませんでした"
 import json, sys
-json.dump(dict(zip(('blender', 'python', 'ffmpeg', 'ffprobe'), sys.argv[2:])), open(sys.argv[1], 'w'), ensure_ascii=False, indent=1)
+json.dump(dict(zip(('blender', 'python', 'ffmpeg', 'ffprobe', 'tectonic'), sys.argv[2:])), open(sys.argv[1], 'w'), ensure_ascii=False, indent=1)
 PYEOF
 
-step 6 "標準の文字（メイリオの太字）"
+step 7 "標準の文字（メイリオの太字）"
 MEI="$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); from _env import find_meiryo; print(find_meiryo() or "")' "$HOME/.claude/skills/3d-anime/scripts/tools" 2>>"$LOG")"
 if [ -n "$MEI" ]; then ok "見つけました（グラフ・字幕・3D の文字に使います）"
 else
@@ -115,13 +135,13 @@ else
   say "     Word か PowerPoint（大学の Microsoft 365 など）を入れると、次から自動でメイリオになります"
 fi
 
-step 7 "3D 部品"
+step 8 "3D 部品"
 if [ -n "$KIT" ] && [ -d "$KIT/parts" ]; then
   "$PY" "$HOME/.claude/skills/3d-anime/scripts/parts.py" install "$KIT/parts" >>"$LOG" 2>&1 || die "3D 部品を入れられませんでした"
   ok "$("$PY" "$HOME/.claude/skills/3d-anime/scripts/parts.py" list 2>>"$LOG" | tail -1 | tr -d ' ')（レンズから測定器まで。自分で足した部品はそのまま）"
 else say "   基本の形（レンズ・ミラーなど 16 種）だけ入りました。研究室の部品は、研究室の配布キットに入っています"; fi
 
-step 8 "試しに 1 枚描く"
+step 9 "試しに 1 枚描く"
 T="$HOME/.claude/skills/3d-anime/template"; mkdir -p "$ROOT/test"; rm -f "$ROOT"/test/*.png
 "$BL" -b -P "$T/demo_optics.py" -- "$ROOT/test" eevee frames=24:25 </dev/null >>"$LOG" 2>&1
 IMG="$(ls "$ROOT"/test/*.png 2>/dev/null | head -1)"

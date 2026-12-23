@@ -5,7 +5,8 @@ import sys, os, json, shutil, subprocess, hashlib, platform, tempfile, time, url
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser('~'); ROOT = os.path.join(HOME, '.3d-anime'); LOG = os.path.join(ROOT, 'setup.log')
-BL_SERIES, BL_VER, N = '5.3', '5.3.1', 8
+BL_SERIES, BL_VER, N = '5.3', '5.3.1', 9
+TT_VER, TT_SHA = '0.17.0', 'f61ce51f0b0ade1015b7de7ef368541c5424e9756ecbd0d7af97d6d48030845f'   # 動作を確かめた tectonic（数式を組む LaTeX）
 SRC = os.path.join(KIT, 'skills', '3d-anime'); SKILL = os.path.join(HOME, '.claude', 'skills', '3d-anime')
 PY = os.path.join(ROOT, 'venv', *(('Scripts', 'python.exe') if os.name == 'nt' else ('bin', 'python')))
 UV = next((p for p in (os.path.join(ROOT, 'bin', 'uv.exe'), shutil.which('uv')) if p and os.path.exists(p)), None)
@@ -69,6 +70,31 @@ def blender():
     ok(f'入れました（{BL_VER}）'); return mine
 
 
+def tectonic():
+    mine = os.path.join(ROOT, 'bin', 'tectonic.exe'); t = mine if os.path.exists(mine) else shutil.which('tectonic')
+    if t and not os.environ.get('ANIME_TEST_FORCE'):
+        ok('入っています（' + run([t, '--version']).stdout.strip().splitlines()[0] + '）')
+    else:
+        fn = f'tectonic-{TT_VER}-x86_64-pc-windows-msvc.zip'; z = os.path.join(ROOT, fn)
+        download(f'https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40{TT_VER}/{fn}', z)
+        with open(z, 'rb') as f:
+            if hashlib.file_digest(f, 'sha256').hexdigest() != TT_SHA:
+                os.remove(z); die('tectonic のファイルが壊れています。もう一度実行してください')
+        os.makedirs(os.path.dirname(mine), exist_ok=True)
+        with zipfile.ZipFile(z) as f:
+            with f.open('tectonic.exe') as a, open(mine, 'wb') as b:
+                shutil.copyfileobj(a, b)
+        os.remove(z); t = mine; ok(f'入れました（{TT_VER}）')
+    print('   TeX の部品を用意しています（初回だけ 1 分ほど）', flush=True)
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, 'eq.tex'), 'w', encoding='utf-8') as f:
+        f.write('\\documentclass{standalone}\\usepackage{amsmath,amssymb,bm,xcolor}\n\\begin{document}$\\displaystyle \\sum_k c_k|k\\rangle$\\end{document}\n')
+    run([t, '--chatter', 'minimal', 'eq.tex'], cwd=d)
+    if not os.path.exists(os.path.join(d, 'eq.pdf')):
+        die('tectonic で数式を組めませんでした（ネットの接続を確かめてください）')
+    shutil.rmtree(d, ignore_errors=True); ok('数式を組めました'); return t
+
+
 def put(dst, label):                                          # 前の物は消さずに .3d-anime\backup へよける
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if os.path.exists(dst):
@@ -92,7 +118,7 @@ def main():
     if not os.path.exists(PY):
         run([UV, 'venv', '--python', '3.13', os.path.join(ROOT, 'venv')], 'Python を入れられませんでした')
     ok(run([PY, '-V']).stdout.strip())
-    step(3, 'Python の部品（計算・図・画像）'); run([UV, 'pip', 'install', '--python', PY, 'numpy', 'pillow', 'matplotlib', 'scipy'], 'Python の部品を入れられませんでした'); ok('numpy・pillow・matplotlib・scipy')
+    step(3, 'Python の部品（計算・図・画像）'); run([UV, 'pip', 'install', '--python', PY, 'numpy', 'pillow', 'matplotlib', 'scipy', 'pymupdf'], 'Python の部品を入れられませんでした'); ok('numpy・pillow・matplotlib・scipy・pymupdf')
     if run([UV, 'pip', 'install', '--python', PY, 'cascadio']).returncode:
         print('   cascadio はこの PC では入りませんでした（メーカーの 3D 図面を使わなければ要りません）')
     else:
@@ -102,16 +128,17 @@ def main():
         run([UV, 'pip', 'install', '--python', PY, 'static-ffmpeg'], 'FFmpeg を入れられませんでした')
         ff, fp = run([PY, '-c', 'from static_ffmpeg import run; print("\\n".join(run.get_or_fetch_platform_executables_else_raise()))'], 'FFmpeg を取ってこられませんでした').stdout.strip().splitlines()[-2:]
     run([ff, '-version'], 'FFmpeg が動きませんでした'); ok('使えます')
-    step(5, '3D アニメのノウハウ（AI エージェント用のスキル）'); put(SKILL, 'Claude Code')
+    step(5, 'tectonic（動画に貼る数式を LaTeX で組む）'); tt = tectonic()
+    step(6, '3D アニメのノウハウ（AI エージェント用のスキル）'); put(SKILL, 'Claude Code')
     if os.path.isdir(os.path.join(HOME, '.gemini')):
         put(os.path.join(HOME, '.gemini', 'config', 'skills', '3d-anime'), 'Antigravity')
     with open(os.path.join(ROOT, 'env.json'), 'w', encoding='utf-8') as f:
-        json.dump(dict(blender=bl, python=PY, ffmpeg=ff, ffprobe=fp), f, ensure_ascii=False, indent=1)
-    step(6, '標準の文字（メイリオの太字）'); sys.path.insert(0, os.path.join(SKILL, 'scripts', 'tools')); import _env
+        json.dump(dict(blender=bl, python=PY, ffmpeg=ff, ffprobe=fp, tectonic=tt), f, ensure_ascii=False, indent=1)
+    step(7, '標準の文字（メイリオの太字）'); sys.path.insert(0, os.path.join(SKILL, 'scripts', 'tools')); import _env
     ok('見つけました') if _env.find_meiryo() else print('   この PC にメイリオがありません。代わりの太字で動きます')
-    step(7, '3D 部品'); tool = os.path.join(SKILL, 'scripts', 'parts.py')
+    step(8, '3D 部品'); tool = os.path.join(SKILL, 'scripts', 'parts.py')
     run([PY, tool, 'install', os.path.join(KIT, 'parts')], '3D 部品を入れられませんでした'); ok(run([PY, tool, 'list']).stdout.strip().splitlines()[-1] + '（自分で足した部品はそのまま）')
-    step(8, '試しに 1 枚描く'); t = os.path.join(ROOT, 'test'); shutil.rmtree(t, ignore_errors=True); os.makedirs(t)
+    step(9, '試しに 1 枚描く'); t = os.path.join(ROOT, 'test'); shutil.rmtree(t, ignore_errors=True); os.makedirs(t)
     run([bl, '-b', '-P', os.path.join(SKILL, 'template', 'demo_optics.py'), '--', t, 'eevee', 'frames=24:25'])
     im = [f for f in os.listdir(t) if f.endswith('.png')]
     if not im:

@@ -1,5 +1,7 @@
 # Blender 3D Scientific & Optical Animation Skill (`3d-anime`)
 
+**版 1.3.0（2026-12-23）** — 変更の履歴は [`skills/3d-anime/CHANGELOG.md`](skills/3d-anime/CHANGELOG.md)
+
 AI コーディングエージェント（**Claude Code / Google Antigravity / Cursor / Codex** など）に、**Blender ヘッドレス Python（`blender -b -P`）＋ 2D 合成（`matplotlib` / `Pillow`）による科学・光学・装置チュートリアル 3D アニメ制作パイプライン**を丸ごと導入するスキルパッケージです。
 
 ---
@@ -47,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill
 3. **メーカー公式 3D CAD（STEP）変換 ＋ ロケハン上乗せワークフロー（`step_to_glb.py`）**
    - Thorlabs・Newport・OptoSigma 等の製品ページから落とした STEP 図面を数秒で色・階層付き `.glb` に変換し、実験室の写真に合わせて材質・液晶画面・実際の組み方を仕上げる手順。
    - 作った部品は「部品の棚」（`scripts/parts.py`）に足して使い回し、1 ファイル（`.part.zip`）で人に渡せます。メーカーの図面から作った部品は、権利のためこのリポジトリには入れていません。
-4. **自動検品・ポストプロダクション・納品ツール群（`scripts/tools/` 全 11 本）**
+4. **自動検品・ポストプロダクション・納品ツール群（`scripts/tools/` 全 13 本）**
    - `check_frames.py`（Cycles の材質黒抜け・欠番・Z-fighting ちらつき自動検知）
    - `check_motion.py` & `soften.py`（コマ間の跳び検知＆動体にゴーストを出さない部分クロスフェード）
    - `memo.py`（重い matplotlib 図のディスクキャッシュ `@disk_memo`）

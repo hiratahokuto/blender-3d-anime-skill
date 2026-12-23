@@ -1,7 +1,8 @@
 """プリビズ（EEVEE 下書き）の mp4 に注意帯を付与し、代表コマの EEVEE vs Cycles 比較ボードを作る（skill 3d-anime）。
+最後に、使い終わった下書きのコマを消す（cleanup.py --draft。キャッシュは残す）。check_motion.py はこの前に済ませる。
 
 実行:
-  python draft_pack.py <下書き.mp4> [--proof <Cycles重ね合わせコマのフォルダ> --frames a,b,c] [--fps 24]
+  python draft_pack.py <下書き.mp4> --work /tmp/<作品> [--proof <Cycles重ね合わせコマのフォルダ> --frames a,b,c] [--fps 24]
 """
 import os, sys, glob, argparse, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -9,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from _env import find_ffmpeg, find_jp_font
+from cleanup import cleanup
 
 FFMPEG = find_ffmpeg('ffmpeg')
 FFPROBE = find_ffmpeg('ffprobe')
@@ -16,6 +18,7 @@ FONT = find_jp_font()
 NOTE = '下書き（EEVEE）: 3D の色・透明・光は本番と違う ／ グラフ・文字は本番と同じ'
 
 ap = argparse.ArgumentParser(); ap.add_argument('mp4'); ap.add_argument('--proof'); ap.add_argument('--frames')
+ap.add_argument('--work', required=True, help='作品の一時フォルダ（/tmp/<作品>）。最後に使い終わったコマを消す')
 ap.add_argument('--fps', type=float, default=24.0)
 A = ap.parse_args()
 
@@ -69,3 +72,5 @@ if A.proof and A.frames:
             dr.text((i * cw + 12, ch + 46), f'Frame {fr}  Production Proof (Cycles)', font=f, fill=(20, 20, 20))
     out = os.path.splitext(A.mp4)[0] + '_本番見本.png'
     board.save(out); print('本番見本ボード:', out)
+
+cleanup(A.work, 'draft')

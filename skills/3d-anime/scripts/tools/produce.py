@@ -2,6 +2,7 @@
 作品フォルダの `本番.json`（または `production.json`）を読み、
   事前素材生成 → 撮影（runner.py 経由・メモリ上限手前で自動再起動）→ check_frames → 重ね合わせ → 結合・soften → encode.py
 を順に行う。ユーザーの明確な go（ピクチャーロック）の後に実行する。
+動画が 2 本（mp4・_master.mov）できたら、使い終わったコマとキャッシュを消す（cleanup.py --done。元のコマ prod_* は OK まで残す）。
 
 実行:
   python produce.py <作品フォルダ> [--from render|check|compose|encode] [--only <ショット名>] [--frames a:b] [--dry-run]
@@ -11,6 +12,7 @@ import os, sys, json, glob, time, subprocess, argparse, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from _env import find_python, find_blender, nice_prefix, link_or_copy, temp_path
+from cleanup import cleanup
 
 PY = find_python()
 BLENDER = find_blender()
@@ -152,6 +154,11 @@ def main():
         if run(NICE + [PY, os.path.join(HERE, 'encode.py'), allp, name, '--glob', 'c_*.png']) != 0:
             sys.exit('動画書き出しで失敗')
         note(stage='encode', out=name + '.mp4', frames=len(seq), sec=round(time.time() - t0))
+        made = [name + '.mp4', name + '_master.mov']
+        if not A.dry_run and all(os.path.exists(m) and os.path.getsize(m) for m in made):   # 2 本そろったときだけ片付ける
+            run([PY, os.path.join(HERE, 'check_motion.py'), allp, '--glob', 'c_*.png'])        # 消す前に動きの検査（→ prod_all/_check/motion.png）
+            note(stage='cleanup', freed_gb=round(cleanup(WORK, 'done') / 1e9, 2))
+            print(f'[produce] 元のコマ（prod_*）は文字の直しのために残しました。ユーザーの OK が出たらすぐ: cleanup.py "{WORK}" --all', flush=True)
 
 
 if __name__ == '__main__':

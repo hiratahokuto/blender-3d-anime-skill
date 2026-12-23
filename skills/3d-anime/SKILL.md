@@ -5,6 +5,8 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 
 # 3D 科学・工学アニメーション制作パイプライン（3d-anime）
 
+**版 1.3.0（2026-12-23）**。何が変わったかは [`CHANGELOG.md`](CHANGELOG.md)（新しい版を入れたら、まずここを読む）。
+
 言葉の定義:
 - **パイプライン** = 企画から納品までの制作フロー全体
 - **プロダクション** = 作品 1 本（1 作品 1 フォルダで管理）
@@ -16,7 +18,7 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 同梱アセット・ツールの場所（この `SKILL.md` からの相対パス）:
 - 汎用光学素子・材質・カメラ標準設定: [`scripts/bl_common.py`](scripts/bl_common.py)（全 16 種の見た目一覧は [`assets/parts_catalog.png`](assets/parts_catalog.png)）
 - **3D 部品の棚（実物の装置・マウント・測定器）**: [`scripts/parts.py`](scripts/parts.py)。部品は `~/.3d-anime/parts/` にあり、`python scripts/parts.py list` で一覧が出る。**装置を作り始める前に必ず一覧を見て、あればそれを使う**（作品のスクリプトで `import parts as P; P.place('power_meter', loc=(0, 0, 0))`）。足し方は [`references/modeling.md`](references/modeling.md) の 5
-- 撮影・検品・CAD 変換・書き出しツール群（11 本）: [`scripts/tools/`](scripts/tools/)
+- 撮影・検品・CAD 変換・数式・書き出し・片付けツール群（13 本）: [`scripts/tools/`](scripts/tools/)
 - すぐ動かせる最小作品の雛形: [`template/`](template/)
 - Python・Blender・ffmpeg の場所: `~/.3d-anime/env.json`（`setup/` のインストーラーで入れたとき）。あれば、道具の実行にはその `python` を使う（numpy・pillow・matplotlib・scipy・cascadio 入り）。無ければ PC の Python を使う
 
@@ -28,6 +30,8 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 5. **自分の目で自動検品してから渡す**: ユーザーに見せる前に必ず [`check_frames.py`](scripts/tools/check_frames.py)（黒抜け・欠番・ちらつき検査）と [`check_motion.py`](scripts/tools/check_motion.py)（コマ間の跳び・枠の逆行検査）を回し、出力された一覧画像をエージェント自身が読んで弱い箇所を先に報告する。
 6. **文字は全部メイリオの太字（日本語・英語・数字とも）**: グラフは `scripts/tools/plot_style.py` の `apply()`、テロップは `_env.find_jp_font()`、3D の中は `bl_common.MEIRYO_B` を使う（詳細は [`references/direction.md`](references/direction.md)）。
 7. 見せ方に迷う小さな箇所は、全体を描き直さず該当ショットだけ **別テイク**（2〜3 案）を出して選んでもらう。
+8. **動画に載せる数式は、必ず LaTeX で組んだ色付き・背景透明の画像にする**: 状態ベクトル（$|k\rangle$, $|m,n\rangle$）・$\sum$・指数関数・変換式などは [`latex_math.py`](scripts/tools/latex_math.py)（tectonic ＋ xcolor、既定で太字）で PNG にして `compose.py` で貼る。`compose.py` の起動時に `render_cached` で 1 回だけ作り、全コマで使い回す。文の中の記号 1 つ（例 `δ = 1.5 rad`）や数値のラベルはメイリオの太字の文字のままでよい（詳細は [`references/direction.md`](references/direction.md) の 5）。
+9. **作業コマは、使い終わったらすぐ消す**: 放っておくと数日で数十 GB たまり、ディスクが満杯になる。下書きのあとは `draft_pack.py`、本番のあとは `produce.py` が自動で消す。**ユーザーが完成に OK と言ったら、その返事の中で [`cleanup.py`](scripts/tools/cleanup.py) `/tmp/<作品> --all` を流す**（あとの直しは `_master.mov` から）。この 2 つの道具を通さなかったときも、動画ができたら `cleanup.py` を流す。
 
 ## パイプライン（アニメーションスタジオの 4 部門フロー）
 
@@ -45,7 +49,7 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 ## 作品フォルダの標準構成（[`template/`](template/) をコピーして始める）
 
 - **Blender は GUI や MCP を使わず、ヘッドレス Python（`blender -b -P`）を [`runner.py`](scripts/tools/runner.py) 経由で動かす。**
-- 中間の連番 PNG（数百 MB〜数 GB）はクラウド同期フォルダ（Google Drive / OneDrive / Dropbox 等）に置かず、OS の一時フォルダ（`/tmp/<作品>` 等）に出力し、完成確認後に削除する。
+- 中間の連番 PNG（数百 MB〜数 GB）はクラウド同期フォルダ（Google Drive / OneDrive / Dropbox 等）に置かず、OS の一時フォルダ（`/tmp/<作品>` 等）の `<作品>` フォルダ 1 か所に出力する（版ごとにフォルダを増やさない）。使い終わったら消す（鉄則 9）。
 
 | ファイル | 役割 |
 |---|---|
@@ -59,17 +63,17 @@ description: 実験系・物理過程・光学系・装置の使い方を Blende
 1. スクリプト変更前に元の版を `控え/` にコピーする。
 2. `runner.py` ＋ `RUN_CACHE` 付きで `eevee` 描画を実行（変更があったコマだけ再描画される）→ `check_frames.py` で自動検品し、`check_overview.png` を目視確認する。
 3. `compose.py --pick` で主要コマの文字重なりを確認後、全コマを合成し、`encode.py --draft` で下書き mp4 を生成 → `check_motion.py` で動きの跳びを検査（急な文字出現などは `soften.py` で滑らかにする）。
-4. 代表 2〜3 コマ（ガラス・鏡・グラフの山場）を Cycles（`pick=a,b,c`）で描いて合成し、`draft_pack.py` で下書き動画への注意帯付与と「EEVEE 下書き vs Cycles 本番見本」の上下比較画像を生成する。
+4. 代表 2〜3 コマ（ガラス・鏡・グラフの山場）を Cycles（`pick=a,b,c`）で描いて合成し、`draft_pack.py --work /tmp/<作品>` で下書き動画への注意帯付与と「EEVEE 下書き vs Cycles 本番見本」の上下比較画像を生成する（最後に下書きのコマを消すので、3 の検査のあとに流す）。
 5. 下書き動画・本番見本画像・自己検品で見つけた改善点をユーザーに提示する（「文字・グラフ・動きのタイミングは下書きと同じ、ガラスや金属の質感は本番見本になる」と案内する）。
 
 ## 本番前のチェックリスト（ユーザーから go が出たあと）
 1. 代表 2〜3 コマを Cycles で試し撮り（`pick=`）し、鏡の黒落ち・ガラスの透過・照明の白飛びがないか確認済みか。
 2. スクリプト内で `C.stage(sc, samples=32)` の直後に `C.production_cycles(sc)`（`use_persistent_data = False` 含む）を呼んでいるか、毎コマ未使用メッシュ・カーブを解放しているか。
 3. `python <skill>/scripts/tools/produce.py <作品フォルダ> --dry-run` でコマンド列を確認してから本番を実行する（メモリ蓄積時は `runner.py` が上限手前で自動終了し、`produce.py` が続きのコマから自動再開する）。
-4. 完了後、`check_frames` の一覧画像と `check_motion` の結果を確認し、完成動画を通しで検証してから渡す。確認後、一時フォルダの連番 PNG を片付ける（ProRes の `_master.mov` はリテイク用に `出力/` に残す）。
+4. 完了後、`check_frames` の一覧画像と、`produce.py` がコマを消す前に流した `check_motion` の結果（`prod_all/_check/motion.png`）を確認し、完成動画を通しで検証してから渡す。ユーザーの OK が出たらすぐ `cleanup.py /tmp/<作品> --all`（ProRes の `_master.mov` はリテイク用に `出力/` に残す）。
 
 ## 詳細リファレンス（必要な場面で読む）
-- [`references/tools.md`](references/tools.md) — 同梱ツール 11 本のコマンド仕様・`本番.json` の書き方・差分キャッシュ／リテイク手順
+- [`references/tools.md`](references/tools.md) — 同梱ツール 13 本のコマンド仕様・`本番.json` の書き方・差分キャッシュ／リテイク手順
 - [`references/modeling.md`](references/modeling.md) — メーカー公式 3D CAD（STEP）の入手・`.glb` 変換・実物ロケハン写真での質感／組み方上乗せ手順
 - [`references/rendering.md`](references/rendering.md) — EEVEE と Cycles の標準設定・高速化の鉄則・ハイブリッド描画・画質チューニング
 - [`references/direction.md`](references/direction.md) — 科学・装置アニメの見せ方（テロップ量・テンポ・物理色・偏光表現・連動グラフ・ワイプ・別テイク）
