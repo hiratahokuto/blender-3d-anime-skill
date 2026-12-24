@@ -1,12 +1,13 @@
 """3D アニメ制作の環境を、まとめて用意する（Windows）。Windows 用キットの Setup.bat から呼ばれる。
 入っている物は飛ばし、無い物だけ入れる。管理者の権限は要らない。もう一度流しても壊れない。
-置き場所は全部 %USERPROFILE%\\.3d-anime の中。消すときは .3d-anime と .claude\\skills\\3d-anime を消す。"""
+置き場所は全部 %USERPROFILE%\\.3d-anime の中。消すときは .3d-anime と .claude\\skills\\3d-anime と、スタートメニューの LocalSend を消す。"""
 import sys, os, json, shutil, subprocess, hashlib, platform, tempfile, time, urllib.request, zipfile, re
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser('~'); ROOT = os.path.join(HOME, '.3d-anime'); LOG = os.path.join(ROOT, 'setup.log')
-BL_SERIES, BL_VER, N = '5.3', '5.3.1', 9
+BL_SERIES, BL_VER, N = '5.3', '5.3.1', 10
 TT_VER, TT_SHA = '0.17.0', 'f61ce51f0b0ade1015b7de7ef368541c5424e9756ecbd0d7af97d6d48030845f'   # 動作を確かめた tectonic（数式を組む LaTeX）
+LS_VER, LS_SHA = '1.19.1', {'x86-64': 'd1053adabb90d8bf957506edb6579be72470fd9fded855b12fa5d06b59994250', 'arm-64': 'f9b7e17bb06e2e07a44fb7353ca71c4aa0cb3d466948c17a144e90f5bae45443'}   # LocalSend（スマホの写真・動画を PC に送る）
 SRC = os.path.join(KIT, 'skills', '3d-anime'); SKILL = os.path.join(HOME, '.claude', 'skills', '3d-anime')
 PY = os.path.join(ROOT, 'venv', *(('Scripts', 'python.exe') if os.name == 'nt' else ('bin', 'python')))
 UV = next((p for p in (os.path.join(ROOT, 'bin', 'uv.exe'), shutil.which('uv')) if p and os.path.exists(p)), None)
@@ -29,7 +30,7 @@ def run(cmd, err=None, **kw):
     return r
 
 
-def download(url, dst):
+def download(url, dst, must=True):
     for k in range(3):
         try:
             with urllib.request.urlopen(url, timeout=60) as r, open(dst, 'wb') as f:
@@ -38,12 +39,14 @@ def download(url, dst):
                     f.write(b); got += len(b)
                     if total and (p := got * 100 // total) != shown:
                         shown = p; print(f'\r   {p:3d} %（{got >> 20} / {total >> 20} MB）', end='', flush=True)
-            print(); return
+            print(); return True
         except OSError as e:
             with open(LOG, 'a', encoding='utf-8') as f:
                 f.write(f'{url}: {e}\n')
             time.sleep(3)
-    die('取ってこられませんでした（ネットの接続を確かめてください）')
+    if must:
+        die('取ってこられませんでした（ネットの接続を確かめてください）')
+    return False
 
 
 def blender():
@@ -95,6 +98,32 @@ def tectonic():
     shutil.rmtree(d, ignore_errors=True); ok('数式を組めました'); return t
 
 
+def localsend():                                              # 無くてもアニメは作れるので、入らなくても止めない
+    mine = os.path.join(ROOT, 'localsend'); exe = 'localsend_app.exe'; E = os.environ.get
+    there = [os.path.join(mine, exe)] + [os.path.join(b, 'LocalSend', exe) for b in (E('ProgramFiles'), E('LOCALAPPDATA') and os.path.join(E('LOCALAPPDATA'), 'Programs')) if b]
+    if not E('ANIME_TEST_FORCE') and (any(map(os.path.exists, there)) or (os.name == 'nt' and 'LocalSend' in run(['powershell', '-NoProfile', '-Command', 'Get-AppxPackage *LocalSend* | Select-Object -Expand Name']).stdout)):
+        ok('入っています'); return True
+    arch = 'arm-64' if platform.machine().upper() == 'ARM64' else 'x86-64'
+    fn = f'LocalSend-{LS_VER}-windows-{arch}.zip'; z = os.path.join(ROOT, fn); tmp = mine + '_tmp'
+    try:
+        if not download(f'https://github.com/localsend/localsend/releases/download/v{LS_VER}/{fn}', z, must=False):
+            raise OSError('download')
+        with open(z, 'rb') as f:
+            if hashlib.file_digest(f, 'sha256').hexdigest() != LS_SHA[arch]:
+                raise OSError('sha256')
+        shutil.rmtree(tmp, ignore_errors=True)
+        with zipfile.ZipFile(z) as f:
+            f.extractall(tmp)
+        shutil.rmtree(mine, ignore_errors=True); os.replace(tmp, mine); os.remove(z)
+        if os.name == 'nt':                                   # スタートメニューから開けるようにする
+            run(['powershell', '-NoProfile', '-Command', "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'LocalSend.lnk')); $s.TargetPath=$env:LS_EXE; $s.WorkingDirectory=Split-Path $env:LS_EXE; $s.Save()"], env={**os.environ, 'LS_EXE': os.path.join(mine, exe)})
+        ok(f'入れました（{LS_VER}。スタートメニューの LocalSend から開けます）'); return True
+    except (OSError, zipfile.BadZipFile) as e:
+        with open(LOG, 'a', encoding='utf-8') as f:
+            f.write(f'LocalSend: {e!r}\n')
+        print('   LocalSend は入りませんでした。3D アニメづくりには影響しません（あとで https://localsend.org/ から入れられます）'); return False
+
+
 def put(dst, label):                                          # 前の物は消さずに .3d-anime\backup へよける
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if os.path.exists(dst):
@@ -138,7 +167,10 @@ def main():
     ok('見つけました') if _env.find_meiryo() else print('   この PC にメイリオがありません。代わりの太字で動きます')
     step(8, '3D 部品'); tool = os.path.join(SKILL, 'scripts', 'parts.py')
     run([PY, tool, 'install', os.path.join(KIT, 'parts')], '3D 部品を入れられませんでした'); ok(run([PY, tool, 'list']).stdout.strip().splitlines()[-1] + '（自分で足した部品はそのまま）')
-    step(9, '試しに 1 枚描く'); t = os.path.join(ROOT, 'test'); shutil.rmtree(t, ignore_errors=True); os.makedirs(t)
+    step(9, 'LocalSend（スマホの写真や動画を PC に送る）')
+    if localsend():
+        print('   スマホにも LocalSend を入れて、PC と同じ Wi-Fi につなぐと使えます。最初に「アクセスを許可」と聞かれたら許可します')
+    step(10, '試しに 1 枚描く'); t = os.path.join(ROOT, 'test'); shutil.rmtree(t, ignore_errors=True); os.makedirs(t)
     run([bl, '-b', '-P', os.path.join(SKILL, 'template', 'demo_optics.py'), '--', t, 'eevee', 'frames=24:25'])
     im = [f for f in os.listdir(t) if f.endswith('.png')]
     if not im:

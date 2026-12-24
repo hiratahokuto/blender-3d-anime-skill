@@ -1,6 +1,6 @@
 # Blender 3D Scientific & Optical Animation Skill (`3d-anime`)
 
-**版 1.3.0（2026-12-23）** — 変更の履歴は [`skills/3d-anime/CHANGELOG.md`](skills/3d-anime/CHANGELOG.md)
+**版 1.2.0（2026-12-24）** — 変更の履歴は [`skills/3d-anime/CHANGELOG.md`](skills/3d-anime/CHANGELOG.md)
 
 AI コーディングエージェント（**Claude Code / Google Antigravity / Cursor / Codex** など）に、**Blender ヘッドレス Python（`blender -b -P`）＋ 2D 合成（`matplotlib` / `Pillow`）による科学・光学・装置チュートリアル 3D アニメ制作パイプライン**を丸ごと導入するスキルパッケージです。
 
@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill
 irm https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/install.ps1 | iex
 ```
 
-### 方法 C：Blender・Python・FFmpeg もまとめて入れる（Mac）
+### 方法 C：Blender・Python・FFmpeg・LocalSend もまとめて入れる（Mac）
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/setup/setup.sh | bash
 ```

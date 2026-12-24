@@ -1,6 +1,6 @@
 {
   "name": "blender-3d-anime-skill",
-  "version": "1.3.0",
+  "version": "1.2.0",
   "description": "Scientific & optical 3D animation production pipeline for AI coding agents",
   "owner": {
     "name": "Hokuto Hirata"
@@ -9,7 +9,7 @@
     {
       "name": "3d-anime",
       "description": "Blender headless Python + 2D compositing pipeline with 16 optical components, STEP CAD importer, fast EEVEE previz, Cycles batch producer, and automated frame/motion QA",
-      "version": "1.3.0",
+      "version": "1.2.0",
       "source": "./"
     }
   ]

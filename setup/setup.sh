@@ -3,14 +3,15 @@
 # 入っている物は飛ばし、無い物だけ入れる。管理者のパスワードは要らない。もう一度流しても壊れない。
 #   curl -fsSL https://raw.githubusercontent.com/hiratahokuto/blender-3d-anime-skill/main/setup/setup.sh | bash
 # 研究室の配布キットでは Mac 用キットの Setup.command がこれを呼び、3D 部品も一緒に入れる
-# 入れる物: Blender（公式サイト、チェックサムで確認）・uv・Python・FFmpeg・tectonic（数式）・Python の部品・3d-anime スキル
-# 置き場所: ~/.3d-anime（Blender だけ アプリケーション フォルダ）。消すときは ~/.3d-anime と ~/.claude/skills/3d-anime を消す
+# 入れる物: Blender（公式サイト、チェックサムで確認）・uv・Python・FFmpeg・tectonic（数式）・Python の部品・3d-anime スキル・LocalSend（スマホの写真や動画を PC に送る。Mac だけ）
+# 置き場所: ~/.3d-anime（Blender と LocalSend だけ アプリケーション フォルダ）。消すときは ~/.3d-anime と ~/.claude/skills/3d-anime を消す
 set -uo pipefail
 main() {
 REPO="${ANIME_SKILL_REPO:-hiratahokuto/blender-3d-anime-skill}"; BRANCH="${ANIME_SKILL_BRANCH:-main}"
 BL_SERIES=5.3; BL_VER=5.3.1                      # 動作を確かめた Blender
-ROOT="$HOME/.3d-anime"; LOG="$ROOT/setup.log"; N=9
+ROOT="$HOME/.3d-anime"; LOG="$ROOT/setup.log"; N=10
 TT_VER=0.17.0                                     # 動作を確かめた tectonic（数式を組む LaTeX）
+LS_VER=1.19.1; LS_SHA=92e70bef9a521623de8e2575fe2f2092e72e72fa7c5482b8b4db3ce6a6649b8c   # LocalSend（スマホの写真・動画を PC に送る）の Mac 版
 KIT="${ANIME_KIT:-}"                              # 研究室の配布キットから動かしたときの、キットの場所（スキルと 3D 部品が入っている）
 [ -n "$KIT" ] && [ -z "${ANIME_SKILL_SRC:-}" ] && ANIME_SKILL_SRC="$KIT/skills/3d-anime"
 mkdir -p "$ROOT/bin"; : > "$LOG"
@@ -141,7 +142,27 @@ if [ -n "$KIT" ] && [ -d "$KIT/parts" ]; then
   ok "$("$PY" "$HOME/.claude/skills/3d-anime/scripts/parts.py" list 2>>"$LOG" | tail -1 | tr -d ' ')（レンズから測定器まで。自分で足した部品はそのまま）"
 else say "   基本の形（レンズ・ミラーなど 16 種）だけ入りました。研究室の部品は、研究室の配布キットに入っています"; fi
 
-step 9 "試しに 1 枚描く"
+step 9 "LocalSend（スマホの写真や動画を PC に送る）"
+LSAPP=""                                          # 無くてもアニメは作れるので、入らなくても止めない
+for c in /Applications/LocalSend.app "$HOME/Applications/LocalSend.app"; do [ -d "$c" ] && { LSAPP="$c"; break; }; done
+[ -n "${ANIME_TEST_FORCE:-}" ] && LSAPP=""
+if [ -n "$LSAPP" ]; then ok "入っています"
+elif [ "$OS" != Darwin ]; then say "   この OS では自動で入れません。使うときは https://localsend.org/ から入れてください"
+else
+  F="LocalSend-$LS_VER.dmg"; MNT="$TMP/mnt_ls"; mkdir -p "$MNT"
+  DST=/Applications; { [ -w "$DST" ] && [ -z "${ANIME_TEST_FORCE:-}" ]; } || { DST="$HOME/Applications"; mkdir -p "$DST"; }
+  if curl -fsL --retry 3 -o "$TMP/$F" "https://github.com/localsend/localsend/releases/download/v$LS_VER/$F" \
+    && [ "$(shasum -a 256 "$TMP/$F" | awk '{print $1}')" = "$LS_SHA" ] \
+    && hdiutil attach "$TMP/$F" -nobrowse -readonly -mountpoint "$MNT" >>"$LOG" 2>&1; then
+    ditto "$MNT/LocalSend.app" "$DST/LocalSend.app" >>"$LOG" 2>&1 && LSAPP="$DST/LocalSend.app"
+    hdiutil detach "$MNT" >>"$LOG" 2>&1
+  fi
+  if [ -n "$LSAPP" ]; then ok "入れました（$LS_VER）"
+  else say "   ! LocalSend は入りませんでした。3D アニメづくりには影響しません（あとで https://localsend.org/ から入れられます）"; fi
+fi
+[ -n "$LSAPP" ] && say "   スマホにも LocalSend を入れて、PC と同じ Wi-Fi につなぐと使えます"
+
+step 10 "試しに 1 枚描く"
 T="$HOME/.claude/skills/3d-anime/template"; mkdir -p "$ROOT/test"; rm -f "$ROOT"/test/*.png
 "$BL" -b -P "$T/demo_optics.py" -- "$ROOT/test" eevee frames=24:25 </dev/null >>"$LOG" 2>&1
 IMG="$(ls "$ROOT"/test/*.png 2>/dev/null | head -1)"
